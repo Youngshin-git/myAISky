@@ -53,7 +53,7 @@ function drawTrend(points) {
 
 function analyze(w) {
   const temps = w.hourly.map(p => p.temperature);
-  const parts = [`${w.city}의 현재 상태는 <b>${w.condition}</b>이며 기온은 <b>${fmt(w.temperature, '°C')}</b>입니다.`];
+  const parts = [`${esc(w.city)}의 현재 상태는 <b>${esc(w.condition)}</b>이며 기온은 <b>${fmt(w.temperature, '°C')}</b>입니다.`];
   if (temps.length) {
     const min = Math.min(...temps), max = Math.max(...temps);
     parts.push(`오늘 일교차는 <b>${(max - min).toFixed(1)}°C</b> (최저 ${min.toFixed(1)}° / 최고 ${max.toFixed(1)}°)로 예상됩니다.`);
@@ -65,10 +65,52 @@ function analyze(w) {
   return parts.join(' ');
 }
 
+function renderSource(w) {
+  const badge = $('src');
+  const isKMA = w.source.startsWith('KMA');
+  const isSample = w.source.startsWith('Sample');
+  badge.className = 'src-badge ' + (isKMA ? 'live' : 'fallback');
+  badge.innerHTML = '<span class="src-dot"></span>';
+  badge.appendChild(document.createTextNode(isKMA ? '기상청 실시간' : isSample ? '샘플 데이터' : w.source));
+  badge.title = w.source;
+}
+
+function renderDbChip(w) {
+  const chip = $('c-db');
+  if (w.log_id === null || w.log_id === undefined) {
+    chip.className = 'chip';
+    chip.textContent = 'DB 미저장';
+  } else {
+    chip.className = 'chip saved';
+    chip.textContent = w.log_saved ? `DB 저장 #${w.log_id}` : `DB 기록됨 #${w.log_id}`;
+  }
+}
+
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function loadDbLogs(highlightId) {
+  try {
+    const res = await fetch('/api/logs?limit=20');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    $('db-count').textContent = `weather_logs · 최근 ${rows.length}건`;
+    $('db-rows').innerHTML = rows.length
+      ? rows.map(r => `<tr class="${r.id === highlightId ? 'fresh' : ''}">
+          <td class="id">#${r.id}</td>
+          <td>${esc(r.timestamp.replace('T', ' ').slice(0, 16))}</td>
+          <td class="num">${Number(r.temperature).toFixed(1)}°C</td>
+          <td>${esc(r.condition)}</td></tr>`).join('')
+      : '<tr><td colspan="4" class="empty">아직 적재된 데이터가 없습니다.</td></tr>';
+  } catch (e) {
+    log('warn', `StorageAgent: DB 조회 실패: ${e.message}`);
+  }
+}
+
 async function syncWeather() {
   const btn = $('btn-sync');
   btn.disabled = true;
-  log('agent', 'WeatherAgent: 기상 데이터 동기화 요청');
+  document.querySelector('.now').classList.add('updating');
+  log('agent', 'WeatherAgent: 기상청 실시간 데이터 요청');
   try {
     const res = await fetch('/api/weather');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -84,35 +126,29 @@ async function syncWeather() {
     $('w-icon').textContent = w.condition_icon;
     $('w-temp').textContent = fmt(w.temperature, '°');
     $('w-cond').textContent = w.condition;
-    $('w-meta').textContent = `${w.city} · 관측 ${w.observed_at}`;
-    $('src').textContent = `source: ${w.source}`;
+    $('w-meta').textContent = `${w.city} · 습도 ${fmt(w.humidity, '%', 0)} · 바람 ${fmt(w.wind_speed, 'm/s')}`;
+    $('c-obs').textContent = `관측 ${w.observed_at}`;
+    renderSource(w);
+    renderDbChip(w);
     $('w-analysis').innerHTML = analyze(w);
     $('last-sync').textContent = `last sync: ${new Date().toLocaleTimeString('ko-KR', { hour12: false })}`;
     drawTrend(w.hourly);
 
-    log('ok', `동기화 완료 — ${w.source} · ${w.temperature}°C ${w.condition}`);
-    if (w.source.startsWith('Sample')) log('warn', '외부 API 접근 불가: 샘플 데이터로 표시 중');
+    log('ok', `동기화 완료 — ${w.source} · ${w.temperature}°C ${w.condition} (관측 ${w.observed_at})`);
+    if (w.source.startsWith('Sample')) log('warn', '외부 API 접근 불가: 샘플 데이터로 표시 중 (DB 미저장)');
+    else if (!w.source.startsWith('KMA')) log('warn', `기상청 API 응답 없음 → ${w.source} 데이터로 대체`);
     log('info', `AnalysisAgent: 시간별 ${w.hourly.length}개 포인트 트렌드 분석 완료`);
-    await saveLog(w);
+    if (w.log_id != null) {
+      log('ok', w.log_saved
+        ? `StorageAgent: SQLite 신규 적재 (id=${w.log_id})`
+        : `StorageAgent: 같은 관측 시각이 이미 저장됨 (id=${w.log_id})`);
+    }
+    await loadDbLogs(w.log_saved ? w.log_id : null);
   } catch (e) {
     log('warn', `동기화 실패: ${e.message}`);
   } finally {
     btn.disabled = false;
-  }
-}
-
-async function saveLog(w) {
-  try {
-    const res = await fetch('/api/logs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ temperature: w.temperature, condition: w.condition }),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const row = await res.json();
-    log('ok', `StorageAgent: SQLite 적재 완료 (id=${row.id})`);
-  } catch (e) {
-    log('warn', `StorageAgent: DB 적재 실패: ${e.message}`);
+    document.querySelector('.now').classList.remove('updating');
   }
 }
 

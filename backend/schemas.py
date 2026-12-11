@@ -23,6 +23,9 @@ class WeatherResponse(BaseModel):
     condition: str
     condition_icon: str
     hourly: List[HourlyPoint] = []
+    # SQLite 적재 결과 (샘플 데이터는 적재하지 않음)
+    log_id: Optional[int] = None
+    log_saved: bool = False  # True: 이번 요청에서 새로 저장 / False: 이미 저장된 관측 시각
 
 
 class ReportResponse(BaseModel):

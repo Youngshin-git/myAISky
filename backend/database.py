@@ -47,8 +47,28 @@ def init_db(db_path: Path = DB_PATH) -> None:
         conn.executescript(SCHEMA)
 
 
-def insert_log(temperature: float, condition: str, db_path: Path = DB_PATH) -> WeatherLog:
-    timestamp = datetime.now(KST).isoformat(timespec="seconds")
+def save_observation(
+    temperature: float, condition: str, observed_at: datetime, db_path: Path = DB_PATH
+) -> tuple[WeatherLog, bool]:
+    """관측 데이터 자동 적재. 같은 관측 시각(timestamp)이 이미 있으면 새로 넣지 않는다.
+
+    Returns: (로그, 새로 저장했는지 여부)
+    """
+    timestamp = observed_at.isoformat(timespec="seconds")
+    with get_connection(db_path) as conn:
+        row = conn.execute(
+            "SELECT id, temperature, condition, timestamp FROM weather_logs WHERE timestamp = ?",
+            (timestamp,),
+        ).fetchone()
+    if row:
+        return WeatherLog(**dict(row)), False
+    return insert_log(temperature, condition, db_path=db_path, timestamp=timestamp), True
+
+
+def insert_log(
+    temperature: float, condition: str, db_path: Path = DB_PATH, timestamp: Optional[str] = None
+) -> WeatherLog:
+    timestamp = timestamp or datetime.now(KST).isoformat(timespec="seconds")
     with get_connection(db_path) as conn:
         cur = conn.execute(
             "INSERT INTO weather_logs (temperature, condition, timestamp) VALUES (?, ?, ?)",

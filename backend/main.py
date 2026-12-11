@@ -13,26 +13,57 @@ myAISky — AI Weather & Agent Monitoring Dashboard
 
 from __future__ import annotations
 
+import asyncio
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 from typing import List
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
 from . import database
-from .config import DB_PATH, INDEX_HTML, KST, STATIC_DIR
+from .config import COLLECT_INTERVAL, DB_PATH, INDEX_HTML, KMA_SERVICE_KEY, KST, STATIC_DIR
 from .schemas import ReportResponse, WeatherLog, WeatherLogCreate, WeatherResponse
 from .weather import get_current_weather
+
+
+def fetch_and_store() -> WeatherResponse:
+    """기상청(→ 폴백) 데이터를 가져와 weather_logs 에 자동 적재 (관측 시각 기준 중복 방지)."""
+    w = get_current_weather()
+    if w.source.startswith("Sample"):
+        return w  # 가짜 데이터는 DB에 넣지 않는다
+    observed = datetime.strptime(w.observed_at, "%Y-%m-%d %H:%M").replace(tzinfo=KST)
+    log, created = database.save_observation(w.temperature, w.condition, observed)
+    w.log_id, w.log_saved = log.id, created
+    if created:
+        print(f"[myAISky] stored log #{log.id}: {w.temperature}°C {w.condition} @ {log.timestamp} ({w.source})")
+    return w
+
+
+async def collect_forever(interval: int) -> None:
+    """브라우저가 열려 있지 않아도 주기적으로 수집/적재."""
+    while True:
+        try:
+            await run_in_threadpool(fetch_and_store)
+        except Exception as exc:  # noqa: BLE001 — 수집 실패가 서버를 멈추지 않게
+            print(f"[myAISky] background collect failed: {exc}")
+        await asyncio.sleep(interval)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     database.init_db()  # weather_logs.db 및 테이블 자동 생성
     print(f"[myAISky] SQLite DB ready: {DB_PATH}")
+    print(f"[myAISky] KMA service key: {'loaded' if KMA_SERVICE_KEY else 'NOT SET (Open-Meteo fallback)'}")
+    task = asyncio.create_task(collect_forever(COLLECT_INTERVAL)) if COLLECT_INTERVAL > 0 else None
     yield
+    if task:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
 
 app = FastAPI(
@@ -60,8 +91,8 @@ def dashboard() -> FileResponse:
 # ---------------------------------------------------------------------------
 @app.get("/api/weather", response_model=WeatherResponse)
 def api_weather() -> WeatherResponse:
-    """현재 기상 데이터를 JSON으로 반환."""
-    return get_current_weather()
+    """기상청 실시간 데이터를 JSON으로 반환하고, 동시에 SQLite에 적재."""
+    return fetch_and_store()
 
 
 @app.post("/api/report", response_model=ReportResponse)
@@ -85,9 +116,13 @@ def api_report() -> ReportResponse:
 # ---------------------------------------------------------------------------
 @app.post("/api/logs/collect", response_model=WeatherLog, status_code=201)
 def collect_log() -> WeatherLog:
-    """현재 기상 데이터를 받아와서 weather_logs 테이블에 적재."""
-    w = get_current_weather()
-    return database.insert_log(w.temperature, w.condition)
+    """현재 기상 데이터를 받아와서 weather_logs 테이블에 적재 (이미 있으면 기존 행 반환)."""
+    w = fetch_and_store()
+    if w.log_id is None:
+        raise HTTPException(status_code=503, detail="live weather unavailable (sample data is not stored)")
+    log = database.get_log(w.log_id)
+    assert log is not None
+    return log
 
 
 @app.post("/api/logs", response_model=WeatherLog, status_code=201)

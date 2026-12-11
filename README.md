@@ -14,14 +14,16 @@
   - 하단: 데이터 동기화 / 리포트 생성 수동 제어 패널
 - **날씨 API (`/api/weather`)**: 현재 기상 데이터를 JSON으로 반환
 - **리포트 API (`/api/report`)**: 현재 데이터 기반 요약 리포트 생성
-- **SQLite 적재 허브 (`/api/logs`)**: `id, temperature, condition, timestamp` 로그 적재/조회 (대시보드 동기화 시 자동 적재)
+- **SQLite 적재 허브 (`/api/logs`)**: `id, temperature, condition, timestamp` 로그 적재/조회
+  - `/api/weather` 호출 시와 서버 백그라운드(기본 10분 주기)에서 자동 적재, 같은 관측 시각은 한 번만 저장
+  - 샘플(오프라인) 데이터는 적재하지 않음
 - 페이지가 10분마다 데이터를 자동으로 동기화
 
 ## 데이터 소스
 
 아래 순서로 시도하고, 실패하면 다음 소스를 씁니다.
 
-1. **기상청 초단기실황 API**: 환경변수 `KMA_SERVICE_KEY`가 설정된 경우 (초안, 키 없이는 미검증)
+1. **기상청 초단기실황 API** (`getUltraSrtNcst`): 기온·습도·풍속·강수형태. 강수가 없으면 초단기예보(`getUltraSrtFcst`)의 하늘상태로 맑음/구름많음/흐림 표시. 인증키(`KMA_SERVICE_KEY`)가 있을 때 사용
 2. **Open-Meteo**: API 키가 필요 없는 기본 소스
 3. **샘플 데이터**: 외부 네트워크가 막힌 샌드박스에서도 화면이 동작하도록 하는 폴백
 
@@ -47,11 +49,20 @@ uvicorn backend.main:app --host 0.0.0.0 --port 8000
 
 | 변수 | 기본값 | 설명 |
 |---|---|---|
-| `KMA_SERVICE_KEY` | 없음 | 공공데이터포털 기상청 API 인증키 (Decoding 키) |
+| `KMA_SERVICE_KEY` | 없음 | 공공데이터포털 기상청 API 인증키 |
+| `MYAISKY_COLLECT_INTERVAL` | `600` | 서버 자동 수집·DB 적재 주기(초), 0이면 끔 |
 | `MYAISKY_CITY` | `Seoul` | 화면에 표시할 도시 이름 |
 | `MYAISKY_LAT` / `MYAISKY_LON` | `37.5665` / `126.9780` | Open-Meteo 조회 좌표 |
-| `MYAISKY_KMA_NX` / `MYAISKY_KMA_NY` | `60` / `127` | 기상청 격자 좌표 |
+| `MYAISKY_KMA_NX` / `MYAISKY_KMA_NY` | `55` / `127` | 기상청 격자 좌표 (서울) |
 | `MYAISKY_DB_PATH` | `backend/weather_logs.db` | SQLite DB 파일 경로 |
+
+인증키는 프로젝트 루트의 `.env` 파일에 넣으면 서버가 자동으로 읽습니다 (`.env`는 git에서 제외됨).
+
+```bash
+copy .env.example .env   # 그 다음 KMA_SERVICE_KEY= 뒤에 키 입력
+```
+
+또는 환경변수로 직접 설정:
 
 ```powershell
 # PowerShell
@@ -67,7 +78,7 @@ export KMA_SERVICE_KEY="발급받은_인증키"
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/` | 대시보드 HTML |
-| GET | `/api/weather` | 현재 기상 데이터 (JSON) |
+| GET | `/api/weather` | 현재 기상 데이터 (JSON) + DB 자동 적재 (`log_id`, `log_saved`) |
 | POST | `/api/report` | 요약 리포트 생성 |
 | POST | `/api/logs/collect` | 현재 기상 데이터를 받아와 DB에 적재 |
 | POST | `/api/logs` | `{temperature, condition}` 직접 적재 |

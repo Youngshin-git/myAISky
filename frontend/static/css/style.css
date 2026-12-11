@@ -70,6 +70,33 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 #trend { width: 100%; height: 200px; display: block; }
 #trend .axis { fill: var(--muted); font-size: 10px; }
 
+/* Source badge + chips */
+.src-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.74rem; font-weight: 700;
+             padding: 5px 11px; border-radius: 999px; background: var(--cream); color: var(--muted); border: 1px solid var(--cream-2); }
+.src-badge .src-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.src-badge.live { background: #E8F4EE; color: #2F7D55; border-color: #CDE8D9; }
+.src-badge.live .src-dot { background: var(--ok); animation: pulse 2s infinite; }
+.src-badge.fallback { background: #FBF1E2; color: #9A6424; border-color: #F1DDBF; }
+.src-badge.fallback .src-dot { background: #E8B86A; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.chip { font-size: 0.74rem; font-weight: 600; color: #5d584f; background: var(--cream); border: 1px solid var(--cream-2);
+        padding: 4px 10px; border-radius: 999px; }
+.chip.saved { background: #E8F4EE; color: #2F7D55; border-color: #CDE8D9; }
+.now .temp, .now .cond { transition: opacity .3s ease; }
+.now.updating .temp, .now.updating .cond { opacity: .35; }
+
+/* DB table */
+.db-card { margin-bottom: 20px; }
+.table-wrap { max-height: 260px; overflow-y: auto; border-radius: 12px; border: 1px solid var(--cream-2); }
+.db-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.db-table th { position: sticky; top: 0; background: var(--cream); color: var(--muted); font-size: 0.74rem; font-weight: 700;
+               text-transform: uppercase; letter-spacing: 0.05em; text-align: left; padding: 10px 14px; }
+.db-table td { padding: 10px 14px; border-top: 1px solid var(--cream-2); }
+.db-table td.num { font-variant-numeric: tabular-nums; font-weight: 700; }
+.db-table td.id { color: var(--muted); font-variant-numeric: tabular-nums; }
+.db-table tr.fresh td { background: #F2F8F4; }
+.db-table .empty { text-align: center; color: var(--muted); padding: 18px; }
+
 /* Log panel */
 .log-panel { background: var(--charcoal); color: #D9D6CE; border-radius: var(--radius); padding: 22px; display: flex; flex-direction: column; box-shadow: 0 8px 26px rgba(0,0,0,0.25); min-height: 100%; }
 .log-panel h2 { color: #fff; font-size: 1rem; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }

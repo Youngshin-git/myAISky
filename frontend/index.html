@@ -28,15 +28,19 @@
   <section class="main">
     <div class="left">
       <div class="card">
-        <h2>실시간 기상 데이터 분석 <small id="src">source: --</small></h2>
+        <h2>실시간 기상 데이터 분석 <span class="src-badge" id="src"><span class="src-dot"></span>연결 중</span></h2>
         <div class="now">
           <div class="icon" id="w-icon">🌡️</div>
           <div>
             <div class="temp" id="w-temp">--°</div>
           </div>
-          <div>
+          <div class="now-text">
             <div class="cond" id="w-cond">불러오는 중…</div>
             <div class="meta" id="w-meta">--</div>
+            <div class="chips">
+              <span class="chip" id="c-obs">관측 --</span>
+              <span class="chip" id="c-db">DB --</span>
+            </div>
           </div>
         </div>
         <div class="analysis" id="w-analysis">데이터를 동기화하는 중입니다.</div>
@@ -51,6 +55,17 @@
       <h2>🤖 AI 에이전트 실시간 로그 <small id="log-count">0 events</small></h2>
       <div id="logs"></div>
     </aside>
+  </section>
+
+  <!-- SQLite 적재 기록 -->
+  <section class="card db-card">
+    <h2>🗄️ SQLite 적재 기록 <small id="db-count">weather_logs · --</small></h2>
+    <div class="table-wrap">
+      <table class="db-table">
+        <thead><tr><th>ID</th><th>관측 시각</th><th>기온</th><th>상태</th></tr></thead>
+        <tbody id="db-rows"><tr><td colspan="4" class="empty">불러오는 중…</td></tr></tbody>
+      </table>
+    </div>
   </section>
 
   <!-- 하단 수동 제어 패널 -->
