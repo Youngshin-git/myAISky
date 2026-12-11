@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
 let logCount = 0;
+const KMA_SOURCE = 'Korea Meteorological Administration (KMA)';
+const isKmaSource = (src) => src.includes('(KMA)');
 
 function log(level, msg) {
   const now = new Date().toLocaleTimeString('ko-KR', { hour12: false });
@@ -67,12 +69,11 @@ function analyze(w) {
 
 function renderSource(w) {
   const badge = $('src');
-  const isKMA = w.source.startsWith('KMA');
-  const isSample = w.source.startsWith('Sample');
+  const isKMA = isKmaSource(w.source);
   badge.className = 'src-badge ' + (isKMA ? 'live' : 'fallback');
   badge.innerHTML = '<span class="src-dot"></span>';
-  badge.appendChild(document.createTextNode(isKMA ? '기상청 실시간' : isSample ? '샘플 데이터' : w.source));
-  badge.title = w.source;
+  badge.appendChild(document.createTextNode(isKMA ? KMA_SOURCE : '샘플 데이터'));
+  badge.title = isKMA ? `${w.source} · 초단기실황 getUltraSrtNcst (서울 nx=55, ny=127)` : w.source;
 }
 
 function renderDbChip(w) {
@@ -110,7 +111,7 @@ async function syncWeather() {
   const btn = $('btn-sync');
   btn.disabled = true;
   document.querySelector('.now').classList.add('updating');
-  log('agent', 'WeatherAgent: 기상청 실시간 데이터 요청');
+  log('agent', `WeatherAgent: ${KMA_SOURCE} 초단기실황(getUltraSrtNcst) 요청`);
   try {
     const res = await fetch('/api/weather');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -134,9 +135,8 @@ async function syncWeather() {
     $('last-sync').textContent = `last sync: ${new Date().toLocaleTimeString('ko-KR', { hour12: false })}`;
     drawTrend(w.hourly);
 
-    log('ok', `동기화 완료 — ${w.source} · ${w.temperature}°C ${w.condition} (관측 ${w.observed_at})`);
-    if (w.source.startsWith('Sample')) log('warn', '외부 API 접근 불가: 샘플 데이터로 표시 중 (DB 미저장)');
-    else if (!w.source.startsWith('KMA')) log('warn', `기상청 API 응답 없음 → ${w.source} 데이터로 대체`);
+    log('ok', `동기화 완료 — Source: ${w.source} · ${w.temperature}°C ${w.condition} (관측 ${w.observed_at})`);
+    if (!isKmaSource(w.source)) log('warn', `${KMA_SOURCE} 응답 없음 → 샘플 데이터로 표시 중 (DB 미저장)`);
     log('info', `AnalysisAgent: 시간별 ${w.hourly.length}개 포인트 트렌드 분석 완료`);
     if (w.log_id != null) {
       log('ok', w.log_saved
@@ -177,6 +177,7 @@ $('btn-report').addEventListener('click', generateReport);
 
 log('info', 'myAISky 대시보드 부팅 — Sandbox 24/7 모드');
 log('info', 'Agent 레지스트리: WeatherAgent, AnalysisAgent, StorageAgent, ReportAgent');
+log('info', `Data source: ${KMA_SOURCE}`);
 syncWeather();
 setInterval(syncWeather, 10 * 60 * 1000); // 10분마다 자동 동기화
 setInterval(() => log('info', 'Heartbeat: 모든 에이전트 정상'), 60 * 1000);

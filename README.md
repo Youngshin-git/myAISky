@@ -21,11 +21,12 @@
 
 ## 데이터 소스
 
-아래 순서로 시도하고, 실패하면 다음 소스를 씁니다.
+**Korea Meteorological Administration (KMA)** — 기상청 단기예보 API (서울 격자 `nx=55, ny=127`)
 
-1. **기상청 초단기실황 API** (`getUltraSrtNcst`): 기온·습도·풍속·강수형태. 강수가 없으면 초단기예보(`getUltraSrtFcst`)의 하늘상태로 맑음/구름많음/흐림 표시. 인증키(`KMA_SERVICE_KEY`)가 있을 때 사용
-2. **Open-Meteo**: API 키가 필요 없는 기본 소스
-3. **샘플 데이터**: 외부 네트워크가 막힌 샌드박스에서도 화면이 동작하도록 하는 폴백
+- **초단기실황** (`getUltraSrtNcst`): 기온·습도·풍속·강수형태. 이 값이 SQLite에 적재됩니다
+- **초단기예보** (`getUltraSrtFcst`): 강수가 없을 때 하늘상태(맑음/구름많음/흐림), 그리고 향후 6시간 기온
+- **온도 트렌드 그래프**: 오늘 DB에 적재된 실황 기록 + 현재 관측 + 초단기예보
+- 인증키(`KMA_SERVICE_KEY`)가 없거나 API 호출이 실패하면 **샘플 데이터**로 화면만 유지합니다 (DB에는 적재하지 않음)
 
 ## 실행 방법
 
@@ -52,7 +53,6 @@ uvicorn backend.main:app --host 0.0.0.0 --port 8000
 | `KMA_SERVICE_KEY` | 없음 | 공공데이터포털 기상청 API 인증키 |
 | `MYAISKY_COLLECT_INTERVAL` | `600` | 서버 자동 수집·DB 적재 주기(초), 0이면 끔 |
 | `MYAISKY_CITY` | `Seoul` | 화면에 표시할 도시 이름 |
-| `MYAISKY_LAT` / `MYAISKY_LON` | `37.5665` / `126.9780` | Open-Meteo 조회 좌표 |
 | `MYAISKY_KMA_NX` / `MYAISKY_KMA_NY` | `55` / `127` | 기상청 격자 좌표 (서울) |
 | `MYAISKY_DB_PATH` | `backend/weather_logs.db` | SQLite DB 파일 경로 |
 
@@ -92,15 +92,17 @@ export KMA_SERVICE_KEY="발급받은_인증키"
 ```json
 {
   "city": "Seoul",
-  "source": "Open-Meteo",
+  "source": "Korea Meteorological Administration (KMA)",
   "observed_at": "2026-12-11 10:00",
   "temperature": 3.1,
   "feels_like": 1.0,
   "humidity": 94.0,
-  "wind_speed": 0.64,
-  "condition": "구름 조금",
+  "wind_speed": 0.6,
+  "condition": "구름많음",
   "condition_icon": "⛅",
-  "hourly": [{ "time": "00:00", "temperature": 3.0 }]
+  "hourly": [{ "time": "09:00", "temperature": 2.4 }, { "time": "10:00", "temperature": 3.1 }],
+  "log_id": 12,
+  "log_saved": true
 }
 ```
 
@@ -114,7 +116,7 @@ myAISky/
 │   ├── main.py           # FastAPI 앱 + 라우트
 │   ├── config.py         # 경로 / 환경변수
 │   ├── schemas.py        # Pydantic 모델
-│   ├── weather.py        # 기상청 / Open-Meteo / 샘플 수집
+│   ├── weather.py        # 기상청(KMA) 수집 / 샘플 폴백
 │   ├── database.py       # SQLite (weather_logs) 생성·적재·조회
 │   └── weather_logs.db   # 실행 시 자동 생성 (git 제외)
 └── frontend/

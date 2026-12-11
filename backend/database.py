@@ -88,6 +88,17 @@ def list_logs(limit: int = 50, offset: int = 0, db_path: Path = DB_PATH) -> List
     return [WeatherLog(**dict(r)) for r in rows]
 
 
+def list_logs_between(start: datetime, end: datetime, db_path: Path = DB_PATH) -> List[WeatherLog]:
+    """[start, end) 구간의 로그를 시간순으로 조회 (트렌드 그래프용)."""
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            "SELECT id, temperature, condition, timestamp FROM weather_logs "
+            "WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp ASC",
+            (start.isoformat(timespec="seconds"), end.isoformat(timespec="seconds")),
+        ).fetchall()
+    return [WeatherLog(**dict(r)) for r in rows]
+
+
 def get_log(log_id: int, db_path: Path = DB_PATH) -> Optional[WeatherLog]:
     with get_connection(db_path) as conn:
         row = conn.execute(

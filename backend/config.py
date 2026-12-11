@@ -34,8 +34,6 @@ DB_PATH = Path(os.getenv("MYAISKY_DB_PATH", BACKEND_DIR / "weather_logs.db"))
 KST = timezone(timedelta(hours=9))
 
 CITY_NAME = os.getenv("MYAISKY_CITY", "Seoul")
-LATITUDE = float(os.getenv("MYAISKY_LAT", "37.5665"))
-LONGITUDE = float(os.getenv("MYAISKY_LON", "126.9780"))
 # 기상청 격자 좌표 (서울 nx=55, ny=127)
 KMA_NX = int(os.getenv("MYAISKY_KMA_NX", "55"))
 KMA_NY = int(os.getenv("MYAISKY_KMA_NY", "127"))
