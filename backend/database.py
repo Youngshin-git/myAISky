@@ -88,6 +88,11 @@ def list_logs(limit: int = 50, offset: int = 0, db_path: Path = DB_PATH) -> List
     return [WeatherLog(**dict(r)) for r in rows]
 
 
+def count_logs(db_path: Path = DB_PATH) -> int:
+    with get_connection(db_path) as conn:
+        return conn.execute("SELECT COUNT(*) FROM weather_logs").fetchone()[0]
+
+
 def list_logs_between(start: datetime, end: datetime, db_path: Path = DB_PATH) -> List[WeatherLog]:
     """[start, end) 구간의 로그를 시간순으로 조회 (트렌드 그래프용)."""
     with get_connection(db_path) as conn:
