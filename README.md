@@ -1,0 +1,95 @@
+# myAISky ☁️
+
+**AI Weather & Agent Monitoring Dashboard**
+
+실시간 기상 데이터를 받아와 감성적이고 모던한 대시보드로 보여주는 FastAPI 미니 백엔드입니다.
+
+## 주요 기능
+
+- **대시보드 (`/`)**: `images/sky.jpg` 하늘 배경 위에 크림색 카드 UI
+  - 상단 헤더: 타이틀, 부제, `24/7 Sandbox Active` 상태 배지
+  - 통계 카드: 기온(체감), 습도, 풍속, 오늘 최저/최고
+  - 좌측: 실시간 기상 데이터 분석 + 시간별 온도 트렌드 그래프
+  - 우측: 다크 차콜 톤의 AI 에이전트 실시간 로그 패널
+  - 하단: 데이터 동기화 / 리포트 생성 수동 제어 패널
+- **날씨 API (`/api/weather`)**: 현재 기상 데이터를 JSON으로 반환
+- **리포트 API (`/api/report`)**: 현재 데이터 기반 요약 리포트 생성
+- 페이지가 10분마다 데이터를 자동으로 동기화
+
+## 데이터 소스
+
+아래 순서로 시도하고, 실패하면 다음 소스를 씁니다.
+
+1. **기상청 초단기실황 API**: 환경변수 `KMA_SERVICE_KEY`가 설정된 경우 (초안, 키 없이는 미검증)
+2. **Open-Meteo**: API 키가 필요 없는 기본 소스
+3. **샘플 데이터**: 외부 네트워크가 막힌 샌드박스에서도 화면이 동작하도록 하는 폴백
+
+## 실행 방법
+
+```bash
+pip install -r requirements.txt
+
+# 로컬 실행 (코드 변경 시 자동 재시작)
+uvicorn app:app --reload --host 127.0.0.1 --port 8000
+
+# 샌드박스 / 컨테이너 (외부 접속 허용)
+uvicorn app:app --host 0.0.0.0 --port 8000
+```
+
+브라우저에서 http://127.0.0.1:8000 을 열면 대시보드가 표시됩니다.
+`python app.py`로 실행하면 터미널에 실행 안내가 출력됩니다.
+
+## 환경변수 (선택)
+
+| 변수 | 기본값 | 설명 |
+|---|---|---|
+| `KMA_SERVICE_KEY` | 없음 | 공공데이터포털 기상청 API 인증키 (Decoding 키) |
+| `MYAISKY_CITY` | `Seoul` | 화면에 표시할 도시 이름 |
+| `MYAISKY_LAT` / `MYAISKY_LON` | `37.5665` / `126.9780` | Open-Meteo 조회 좌표 |
+| `MYAISKY_KMA_NX` / `MYAISKY_KMA_NY` | `60` / `127` | 기상청 격자 좌표 |
+
+```powershell
+# PowerShell
+$env:KMA_SERVICE_KEY="발급받은_인증키"
+```
+```bash
+# bash
+export KMA_SERVICE_KEY="발급받은_인증키"
+```
+
+## API
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| GET | `/` | 대시보드 HTML |
+| GET | `/api/weather` | 현재 기상 데이터 (JSON) |
+| POST | `/api/report` | 요약 리포트 생성 |
+| GET | `/health` | 서버 상태 확인 |
+| GET | `/docs` | Swagger API 문서 |
+
+`/api/weather` 응답 예시:
+
+```json
+{
+  "city": "Seoul",
+  "source": "Open-Meteo",
+  "observed_at": "2026-12-11 10:00",
+  "temperature": 3.1,
+  "feels_like": 1.0,
+  "humidity": 94.0,
+  "wind_speed": 0.64,
+  "condition": "구름 조금",
+  "condition_icon": "⛅",
+  "hourly": [{ "time": "00:00", "temperature": 3.0 }]
+}
+```
+
+## 프로젝트 구조
+
+```
+myAISky/
+├── app.py            # FastAPI 백엔드 + 대시보드 HTML
+├── requirements.txt  # fastapi, uvicorn, requests, pydantic
+└── images/
+    └── sky.jpg       # 대시보드 배경 이미지
+```
