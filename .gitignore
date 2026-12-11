@@ -3,3 +3,7 @@ __pycache__/
 .venv/
 venv/
 .env
+
+# SQLite data (generated at runtime)
+*.db
+*.db-journal

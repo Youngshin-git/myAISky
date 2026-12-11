@@ -14,6 +14,7 @@
   - 하단: 데이터 동기화 / 리포트 생성 수동 제어 패널
 - **날씨 API (`/api/weather`)**: 현재 기상 데이터를 JSON으로 반환
 - **리포트 API (`/api/report`)**: 현재 데이터 기반 요약 리포트 생성
+- **SQLite 적재 허브 (`/api/logs`)**: `id, temperature, condition, timestamp` 로그 적재/조회 (대시보드 동기화 시 자동 적재)
 - 페이지가 10분마다 데이터를 자동으로 동기화
 
 ## 데이터 소스
@@ -29,15 +30,18 @@
 ```bash
 pip install -r requirements.txt
 
-# 로컬 실행 (코드 변경 시 자동 재시작)
-uvicorn app:app --reload --host 127.0.0.1 --port 8000
+# Windows: 프로젝트 루트에서 더블클릭 또는
+run.bat
+
+# 직접 실행 (코드 변경 시 자동 재시작)
+uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 
 # 샌드박스 / 컨테이너 (외부 접속 허용)
-uvicorn app:app --host 0.0.0.0 --port 8000
+uvicorn backend.main:app --host 0.0.0.0 --port 8000
 ```
 
 브라우저에서 http://127.0.0.1:8000 을 열면 대시보드가 표시됩니다.
-`python app.py`로 실행하면 터미널에 실행 안내가 출력됩니다.
+서버가 시작되면 `backend/weather_logs.db` SQLite 파일이 자동 생성됩니다.
 
 ## 환경변수 (선택)
 
@@ -47,6 +51,7 @@ uvicorn app:app --host 0.0.0.0 --port 8000
 | `MYAISKY_CITY` | `Seoul` | 화면에 표시할 도시 이름 |
 | `MYAISKY_LAT` / `MYAISKY_LON` | `37.5665` / `126.9780` | Open-Meteo 조회 좌표 |
 | `MYAISKY_KMA_NX` / `MYAISKY_KMA_NY` | `60` / `127` | 기상청 격자 좌표 |
+| `MYAISKY_DB_PATH` | `backend/weather_logs.db` | SQLite DB 파일 경로 |
 
 ```powershell
 # PowerShell
@@ -64,6 +69,10 @@ export KMA_SERVICE_KEY="발급받은_인증키"
 | GET | `/` | 대시보드 HTML |
 | GET | `/api/weather` | 현재 기상 데이터 (JSON) |
 | POST | `/api/report` | 요약 리포트 생성 |
+| POST | `/api/logs/collect` | 현재 기상 데이터를 받아와 DB에 적재 |
+| POST | `/api/logs` | `{temperature, condition}` 직접 적재 |
+| GET | `/api/logs?limit=50&offset=0` | 적재 로그 최신순 조회 |
+| GET | `/api/logs/{id}` | 단건 조회 |
 | GET | `/health` | 서버 상태 확인 |
 | GET | `/docs` | Swagger API 문서 |
 
@@ -88,8 +97,19 @@ export KMA_SERVICE_KEY="발급받은_인증키"
 
 ```
 myAISky/
-├── app.py            # FastAPI 백엔드 + 대시보드 HTML
-├── requirements.txt  # fastapi, uvicorn, requests, pydantic
-└── images/
-    └── sky.jpg       # 대시보드 배경 이미지
+├── run.bat               # 서버 실행 (uvicorn backend.main:app --reload)
+├── requirements.txt
+├── backend/
+│   ├── main.py           # FastAPI 앱 + 라우트
+│   ├── config.py         # 경로 / 환경변수
+│   ├── schemas.py        # Pydantic 모델
+│   ├── weather.py        # 기상청 / Open-Meteo / 샘플 수집
+│   ├── database.py       # SQLite (weather_logs) 생성·적재·조회
+│   └── weather_logs.db   # 실행 시 자동 생성 (git 제외)
+└── frontend/
+    ├── index.html        # 대시보드
+    └── static/
+        ├── css/style.css
+        ├── js/app.js
+        └── images/sky.jpg
 ```
