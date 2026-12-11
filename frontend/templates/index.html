@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>myAISky — AI Weather &amp; Agent Monitoring Dashboard</title>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand">
+      <h1>my<span>AI</span>Sky</h1>
+      <p>AI Weather &amp; Agent Monitoring Dashboard</p>
+    </div>
+    <div class="badge"><span class="dot"></span> 24/7 Sandbox Active</div>
+  </header>
+
+  <!-- 상단 통계 카드 -->
+  <section class="stats">
+    <div class="card stat"><div class="label">Temperature</div><div class="value" id="s-temp">--</div><div class="sub" id="s-feels">체감 --</div></div>
+    <div class="card stat"><div class="label">Humidity</div><div class="value" id="s-hum">--</div><div class="sub">상대 습도</div></div>
+    <div class="card stat"><div class="label">Wind</div><div class="value" id="s-wind">--</div><div class="sub">풍속 (m/s)</div></div>
+    <div class="card stat"><div class="label">Today Range</div><div class="value" id="s-range">--</div><div class="sub">최저 / 최고</div></div>
+  </section>
+
+  <!-- 메인 2분할 -->
+  <section class="main">
+    <div class="left">
+      <div class="card">
+        <h2>실시간 기상 데이터 분석 <small id="src">source: --</small></h2>
+        <div class="now">
+          <div class="icon" id="w-icon">🌡️</div>
+          <div>
+            <div class="temp" id="w-temp">--°</div>
+          </div>
+          <div>
+            <div class="cond" id="w-cond">불러오는 중…</div>
+            <div class="meta" id="w-meta">--</div>
+          </div>
+        </div>
+        <div class="analysis" id="w-analysis">데이터를 동기화하는 중입니다.</div>
+      </div>
+      <div class="card">
+        <h2>온도 트렌드 <small>오늘 시간별 (°C)</small></h2>
+        <svg id="trend" viewBox="0 0 640 200" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+
+    <aside class="log-panel">
+      <h2>🤖 AI 에이전트 실시간 로그 <small id="log-count">0 events</small></h2>
+      <div id="logs"></div>
+    </aside>
+  </section>
+
+  <!-- 하단 수동 제어 패널 -->
+  <section class="card">
+    <h2>Manual Control Panel <small id="last-sync">last sync: --</small></h2>
+    <div class="controls">
+      <div class="desc">기상 데이터를 즉시 동기화하거나, SQLite DB에 기록하거나, 현재 상태 기반 요약 리포트를 생성합니다.</div>
+      <div class="btns">
+        <button class="btn-primary" id="btn-sync">⟳ 데이터 동기화</button>
+        <button class="btn-secondary" id="btn-save">💾 DB 저장</button>
+        <button class="btn-secondary" id="btn-report">📝 리포트 생성</button>
+      </div>
+    </div>
+    <div id="report-out"></div>
+  </section>
+
+  <footer>myAISky · FastAPI mini backend · <a href="/docs" style="color:inherit">API Docs</a></footer>
+</div>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
