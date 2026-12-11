@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from typing import List
 
 import requests
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
@@ -316,10 +316,12 @@ def create_log(payload: WeatherLogCreate) -> WeatherLog:
 
 @app.get("/api/logs", response_model=List[WeatherLog])
 def read_logs(
+    response: Response,
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
 ) -> List[WeatherLog]:
-    """적재된 로그를 최신순으로 조회."""
+    """적재된 로그를 최신순으로 조회. 전체 건수는 X-Total-Count 헤더로 알려준다."""
+    response.headers["X-Total-Count"] = str(database.count_logs())
     return database.list_logs(limit=limit, offset=offset)
 
 

@@ -94,7 +94,10 @@ async function loadDbLogs(highlightId) {
     const res = await fetch('/api/logs?limit=20');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const rows = await res.json();
-    $('db-count').textContent = `weather_logs · 최근 ${rows.length}건`;
+    const total = res.headers.get('X-Total-Count');
+    $('db-count').textContent = total !== null
+      ? `weather_logs · 총 ${total}건 (최근 ${rows.length}건 표시)`
+      : `weather_logs · 최근 ${rows.length}건`;
     $('db-rows').innerHTML = rows.length
       ? rows.map(r => `<tr class="${r.id === highlightId ? 'fresh' : ''}">
           <td class="id">#${r.id}</td>
